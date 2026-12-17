@@ -1,2 +1,3 @@
 # sqlreportpy
-A simple CLI and Module for SQL-Queries-to-Workbooks Workflow
+
+A simple CLI Tool and Module for SQL Queries to Excel Workbooks Workflows
