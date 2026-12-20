@@ -1,0 +1,25 @@
+[project]
+name = "sqlreportpy"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "R. Kyle Norris", email = "r.kyle.norris@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.2",
+    "psycopg2-binary>=2.9.13",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pymysql>=1.2.4",
+    "pyodbc>=5.5.0",
+    "sqlalchemy>=2.1.10",
+]
+
+[project.scripts]
+sqlreportpy = "sqlreportpy:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
