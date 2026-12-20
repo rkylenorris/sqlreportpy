@@ -1,8 +1,11 @@
+import pandas as pd
+
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import sessionmaker, Session
-import pandas as pd
+
+from typing import Optional
 
 # Map SQLAlchemy dialect names to pyproject.toml optional dependency groups
 DRIVER_EXTRAS: dict[str, str] = {
@@ -53,10 +56,10 @@ def get_connection(connection_url: str, echo: bool = False):
         connection.close()
 
 
-def execute_query(connection: Session, query: str):
+def execute_query(connection: Session, query: str, params: Optional[dict] = None) -> pd.DataFrame:
     """Execute a SQL query and return the results as a pandas DataFrame."""
     try:
-        result = connection.execute(query)
+        result = connection.execute(query, params or {})
         df = pd.DataFrame(result.fetchall(), columns=result.keys())
         return df
     except Exception as exc:
