@@ -8,14 +8,18 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "openpyxl>=3.1.5",
     "pandas>=3.1.2",
-    "psycopg2-binary>=2.9.13",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
-    "pymysql>=1.2.4",
-    "pyodbc>=5.5.0",
     "sqlalchemy>=2.1.10",
 ]
+
+[project.optional-dependencies]
+postgres = ["psycopg2-binary>=2.9"]
+mysql = ["pymysql>=1.1"]
+mssql = ["pyodbc>=5.0"]
+all = ["psycopg2-binary>=2.9", "pymysql>=1.1", "pyodbc>=5.0"]
 
 [project.scripts]
 sqlreportpy = "sqlreportpy:main"
