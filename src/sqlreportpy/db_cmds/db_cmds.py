@@ -1,8 +1,10 @@
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
+from sqlalchemy.orm import sessionmaker, Session
+import pandas as pd
 
-# Map SQLAlchemy dialect names to your pyproject.toml optional dependency groups
+# Map SQLAlchemy dialect names to pyproject.toml optional dependency groups
 DRIVER_EXTRAS: dict[str, str] = {
     "postgresql": "postgres",
     "mysql": "mysql",
@@ -14,17 +16,18 @@ class MissingDriverError(RuntimeError):
     """Raised when a required database driver package is not installed."""
 
 
-def get_engine(connection_url: str, *, echo: bool = False) -> Engine:
+def _get_engine(connection_url: str, *, echo: bool = False) -> Engine:
     """Create a SQLAlchemy Engine, failing gracefully if the dialect driver is missing."""
     try:
         url = make_url(connection_url)
+        connect_args = {"check_same_thread": False} if url.drivername.startswith("sqlite") else {}
     except ArgumentError as exc:
         raise ValueError(f"Invalid database connection URL: {connection_url!r}") from exc
 
     backend = url.get_backend_name()
 
     try:
-        return create_engine(url, echo=echo)
+        return create_engine(url, echo=echo, connect_args=connect_args)
     except ModuleNotFoundError as exc:
         extra = DRIVER_EXTRAS.get(backend)
         if extra:
@@ -37,3 +40,24 @@ def get_engine(connection_url: str, *, echo: bool = False) -> Engine:
         raise MissingDriverError(
             f"Missing required driver '{exc.name}' for database backend '{backend}'."
         ) from exc
+
+
+
+def get_connection(connection_url: str, echo: bool = False):
+    engine = _get_engine(connection_url, echo=echo)
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    connection = SessionLocal()
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+def execute_query(connection: Session, query: str):
+    """Execute a SQL query and return the results as a pandas DataFrame."""
+    try:
+        result = connection.execute(query)
+        df = pd.DataFrame(result.fetchall(), columns=result.keys())
+        return df
+    except Exception as exc:
+        raise RuntimeError(f"Error executing query: {query}") from exc
