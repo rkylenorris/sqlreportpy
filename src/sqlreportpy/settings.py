@@ -1,29 +1,63 @@
+from uuid import uuid4
+from pathlib import Path
 from typing import Optional
-from pydantic import BaseModel, SecretStr
+from enum import StrEnum, auto
+from sqlalchemy import URL, make_url
+from pydantic import BaseModel, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL
+
+
+def _generate_run_guid() -> str:
+    return str(uuid4())
+
+
+class LogLevel(StrEnum):
+    TRACE = auto()
+    DEBUG = auto()
+    INFO = auto()
+    SUCCESS = auto()
+    WARNING = auto()
+    ERROR = auto()
+    CRITICAL = auto()
+
+
+class LogFileSettings(BaseModel):
+    log_level: LogLevel = LogLevel.DEBUG
+    file_path: str
+
+
+class ConsoleLogSettings(BaseModel):
+    log_level: LogLevel = LogLevel.INFO
+    format = (
+        "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
+        "<level>{level: <8}</level> | {name}:{function}:{line} - "
+        "{message}"
+    )
+
+
+class LoggingSettings(BaseModel):
+
+    run_guid: str = PrivateAttr(default_factory=_generate_run_guid)
+    console: ConsoleLogSettings
+    flat_file: LogFileSettings
+    json_file: LogFileSettings
 
 
 class DatabaseSettings(BaseModel):
-    db_type: str
-    db_driver: Optional[str] = None
+    url: str
     user: Optional[str] = None
     password: Optional[SecretStr] = None
-    database: str
-    host: Optional[str] = None
-    port: Optional[int] = None
 
     @property
     def sqlalchemy_url(self) -> URL:
-        drivername = f"{self.db_type}+{self.db_driver}" if self.db_driver else self.db_type
-        return URL.create(
-            drivername=drivername,
-            username=self.user,
-            password=self.password.get_secret_value() if self.password else None,
-            host=self.host,
-            port=self.port,
-            database=self.database,
-        )
+        parsed = make_url(self.url)
+        updates = {}
+        if self.user:
+            updates["username"] = self.user
+        if self.password:
+            # .strip() protects against trailing newlines left by text editors or echo
+            updates["password"] = self.password.get_secret_value().strip()
+        return parsed.set(**updates)
 
 
 class Settings(BaseSettings):
@@ -31,5 +65,18 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         env_nested_delimiter="__",
+        secrets_dir=Path("secrets"),
+        nested_model_default_partial_update=True,
     )
-    databases: dict[str, DatabaseSettings] = {} # e.g. DATABASES__SALES__DB_TYPE
+    app_name: str = "sqlreportpy"
+    logging: LoggingSettings
+    databases: dict[str, DatabaseSettings] = {}
+
+
+def get_app_settings() -> Settings:
+    """Get application settings from environment variables and .env file.
+
+    Returns:
+        Settings: application settings
+    """
+    return Settings()  # type: ignore
