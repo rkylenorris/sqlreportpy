@@ -1,11 +1,13 @@
 import pandas as pd
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import sessionmaker, Session
 
 from typing import Optional
+
+from ..settings import DatabaseSettings
 
 # Map SQLAlchemy dialect names to pyproject.toml optional dependency groups
 DRIVER_EXTRAS: dict[str, str] = {
@@ -19,13 +21,13 @@ class MissingDriverError(RuntimeError):
     """Raised when a required database driver package is not installed."""
 
 
-def _get_engine(connection_url: str, *, echo: bool = False) -> Engine:
+def _get_engine(connection_settings: DatabaseSettings, echo: bool = False) -> Engine:
     """Create a SQLAlchemy Engine, failing gracefully if the dialect driver is missing."""
     try:
-        url = make_url(connection_url)
+        url = connection_settings.sqlalchemy_url
         connect_args = {"check_same_thread": False} if url.drivername.startswith("sqlite") else {}
     except ArgumentError as exc:
-        raise ValueError(f"Invalid database connection URL: {connection_url!r}") from exc
+        raise ValueError(f"Invalid database connection URL: {connection_settings.sqlalchemy_url!r}") from exc
 
     backend = url.get_backend_name()
 
@@ -46,8 +48,8 @@ def _get_engine(connection_url: str, *, echo: bool = False) -> Engine:
 
 
 
-def get_connection(connection_url: str, echo: bool = False):
-    engine = _get_engine(connection_url, echo=echo)
+def get_connection(connection_settings: DatabaseSettings, echo: bool = False):
+    engine = _get_engine(connection_settings, echo=echo)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     connection = SessionLocal()
     try:
@@ -59,8 +61,8 @@ def get_connection(connection_url: str, echo: bool = False):
 def execute_query(connection: Session, query: str, params: Optional[dict] = None) -> pd.DataFrame:
     """Execute a SQL query and return the results as a pandas DataFrame."""
     try:
-        result = connection.execute(query, params or {})
-        df = pd.DataFrame(result.fetchall(), columns=result.keys())
+        result = connection.execute(text(query), params if params else {})
+        df = pd.DataFrame(result.fetchall(), columns=list(result.keys()))
         return df
     except Exception as exc:
         raise RuntimeError(f"Error executing query: {query}") from exc
