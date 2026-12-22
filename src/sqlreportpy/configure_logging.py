@@ -1,3 +1,4 @@
+from functools import lru_cache
 import sys
 import loguru
 import logging
@@ -38,7 +39,8 @@ logger = _base_logger
 
 
 # --- Public configuration function -------------------------------------------
-def configure_logging() -> loguru.Logger:
+@lru_cache
+def _configure_logging() -> loguru.Logger:
     """configure loguru logger
 
     Returns:
@@ -95,3 +97,12 @@ def configure_logging() -> loguru.Logger:
         app_name=app_settings.app_name,
         run_guid=app_settings.logging.run_guid
     )
+    
+    
+def get_logger() -> loguru.Logger:
+    """Get the configured logger instance.
+
+    Returns:
+        loguru.Logger: configured logger instance
+    """
+    return _configure_logging()

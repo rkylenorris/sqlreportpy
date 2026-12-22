@@ -2,6 +2,7 @@ from uuid import uuid4
 from pathlib import Path
 from typing import Optional
 from enum import StrEnum, auto
+from functools import lru_cache
 from sqlalchemy import URL, make_url
 from pydantic import BaseModel, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -73,6 +74,7 @@ class Settings(BaseSettings):
     databases: dict[str, DatabaseSettings] = {}
 
 
+@lru_cache
 def get_app_settings() -> Settings:
     """Get application settings from environment variables and .env file.
 
